@@ -193,15 +193,24 @@ Web-Frontends sarfile_analyzer_web und beim Lab-Deployment. Jeder
   UI-Token-TTL `SAR_SSO_UI_TTL` (Code-Default 180 s, Lab 900 s).
 - Weitere Env: `SAR_SSO_SECRET` (ohne → 503), `SAR_SSO_DEFAULT_PASSWORD`,
   `SAR_UI_BASE_URL`, `SAR_MAX_DECOMPRESSED_BYTES` (512 MiB), `REDIS_*`.
-- MCP-Server (`mcp_server/server.py`, FastMCP): Streamable HTTP auf
+- MCP-Server (`mcp_server/server.py`, `MCPServer` aus mcp 2.x): Streamable HTTP auf
   `127.0.0.1:8200/mcp` (oder `SAR_MCP_TRANSPORT=stdio`); Tools u. a.
   login, whoami, list/upload/delete_sar_file, get_file_info,
   get_header_details, get_statistics, get_data, generate_chart,
   generate_overview, compare_files, create_user, list_users, disk_usage,
   cleanup_old_files. Meldet sich mit `SAR_API_USERNAME/PASSWORD` an der API
   an (Lab: Service-Account `mcp-agent`, admin).
-- `mcp_server/requirements.txt`: **`mcp>=1.26,<2`** – 2.x hat
-  `mcp.server.fastmcp` entfernt; ein ungepinntes 2.1.0 hat das Lab gebrochen.
+- `mcp_server/requirements.txt`: **`mcp>=2.1,<3`**. Bis Dezember 2026 lief
+  der Server auf 1.x (`mcp.server.fastmcp`, das 2.x entfernt hat; ein
+  ungepinntes 2.1.0 hat das Lab im August gebrochen). In 2.x heißt die Klasse
+  `MCPServer`, host/port gehen an `run()`, der Client heißt
+  `streamable_http_client` und nimmt einen fertigen `httpx2.AsyncClient`.
+  Fehler in Tools als `ToolError` werfen: den Text jeder anderen Exception
+  behält 2.x auf dem Server, der Agent sieht nur „Error executing tool X“.
+  Ergebnisfelder sind snake_case (`is_error`, `mime_type`).
+  Pro Anfrage gilt weiter höchstens 4 MiB (`DEFAULT_MAX_REQUEST_BODY_SIZE`);
+  größere base64-Uploads über `:9443` brechen ab, lokale Dateien deshalb per
+  stdio-Server mit `file_path` hochladen.
 
 ## 8. Abhängigkeit von sarfile_analyzer_web
 

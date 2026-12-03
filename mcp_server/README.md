@@ -1,6 +1,6 @@
 # SAR File Analyzer — MCP Server
 
-FastMCP server that lets AI agents drive the analyzer via the REST API
+MCP server (mcp SDK 2.x, `MCPServer`) that lets AI agents drive the analyzer via the REST API
 (`api/`): upload SAR files, inspect headers/metrics, fetch statistics, render
 charts as PNG/PDF, and manage users. The server is only a thin HTTP client of
 the REST API, so it can run either centrally (Streamable HTTP) or locally per
@@ -44,7 +44,7 @@ and its requirements:
 ```
 mcp_server/__init__.py
 mcp_server/server.py
-mcp_server/requirements.txt   # only: mcp>=1.26,<2 and httpx>=0.27
+mcp_server/requirements.txt   # only: mcp>=2.1,<3 and httpx>=0.27
 ```
 
 plus the root CA file for `SSL_CERT_FILE`. Then:
@@ -140,7 +140,7 @@ Notes for stdio against the remote API:
 
 Lessons learned from the memory-search lab deployment apply here as well:
 
-- The server is **stateful** (FastMCP default) — do not force stateless mode,
+- The server is **stateful** (MCPServer default) — do not force stateless mode,
   otherwise the standalone GET SSE stream dies and follow-up POSTs 502.
 - Map `POST /mcp` (no slash) internally to `/mcp/` instead of letting the
   proxy emit a 307 redirect (behind TLS the Location header downgrades).
