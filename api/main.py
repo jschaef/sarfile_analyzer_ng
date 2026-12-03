@@ -155,12 +155,14 @@ def sso_token(
 
 
 @app.get(f"{PREFIX}/sso/validate")
-def sso_validate(username: str = Depends(auth.consume_ui_token)):
+def sso_validate(token: auth.UiToken = Depends(auth.read_ui_token)):
     """Validate (and consume) an SSO UI token. Used by the Streamlit app."""
     import sql_stuff
 
-    # the UI token may have been issued before the maintenance started
-    _refuse_during_maintenance(username)
+    # the UI token may have been issued before the maintenance started;
+    # refuse before consuming it, so a refusal does not burn the token
+    _refuse_during_maintenance(token.username)
+    username = token.consume()
     return {"username": username, "role": sql_stuff.get_role(username)}
 
 
