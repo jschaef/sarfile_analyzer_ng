@@ -13,6 +13,8 @@ import redis_mng
 import help
 import info
 import handle_user_status
+import maintenance
+import maintenance_ui
 import sso_login
 import validation
 
@@ -46,6 +48,8 @@ def get_user_status_df():
 def start():
     """Sar analyzeer App"""
     st.title = "SAR Analyzer"
+    # announced maintenance, for everybody and on every page incl. login
+    maintenance_ui.banner()
     # Log in automatically when the support platform redirected here with a
     # valid SSO token; no-op for a normal visit.
     sso_login.handle_sso_login()
@@ -98,7 +102,13 @@ def start():
         else:
             if ph_login.button("Login"):
                 now = datetime.datetime.now()
-                if sql_stuff.login_user(username, password):
+                valid = sql_stuff.login_user(username, password)
+                # admins may log in during a maintenance, others not
+                blocked = valid and maintenance.login_blocked_for(sql_stuff.get_role(username))
+                if blocked:
+                    maintenance_ui.login_refused(blocked)
+                    handle_user_status.add_record(username, now, False)
+                elif valid:
                     st.session_state.username = username
                     ph_username.empty()
                     ph_password.empty()
@@ -117,7 +127,10 @@ def start():
         new_user = col1.text_input("Username")
         new_password = col1.text_input("Password", type='password')
         if st.button("Signup"):
-            if not validation.is_valid_username(new_user):
+            blocked = maintenance.blocking()
+            if blocked:
+                maintenance_ui.login_refused(blocked)
+            elif not validation.is_valid_username(new_user):
                 st.warning(
                     "Invalid username. Use letters, digits and . _ @ + - "
                     "and start with a letter or digit."
@@ -151,12 +164,14 @@ def main_body(username: str, config_c: helpers.configuration) :
         'sar_files':sar_files, 'cols':[col1, col2]})
     
     tasks_admin = ["Analyze Data", "Manage Sar Files", "DB Management",
-            "Redis Management", "TODO", "Self Service", "User Management", "Info"]
+            "Redis Management", "TODO", "Self Service", "User Management",
+            "Maintenance", "Info"]
     tasks_user = ["Analyze Data", "Manage Sar Files", "Self Service", "Info"]
     
     if sql_stuff.get_role(username) == "admin":
         tasks = tasks_admin
-        icons = ['calculator', 'receipt', 'bank', 'hdd-stack','clipboard','person', 'people', 'info-circle']
+        icons = ['calculator', 'receipt', 'bank', 'hdd-stack','clipboard','person', 'people',
+                 'tools', 'info-circle']
     else:
         tasks = tasks_user
         icons = ['calculator', 'receipt', 'person', 'info-circle']
@@ -209,7 +224,9 @@ def main_body(username: str, config_c: helpers.configuration) :
     elif top_choice == 'Self Service':
         self_service.self_service(username)
     elif top_choice == 'User Management':
-        self_service.admin_service() 
+        self_service.admin_service()
+    elif top_choice == 'Maintenance':
+        maintenance_ui.admin_page(username)
 
 if __name__ == "__main__":
     start()
