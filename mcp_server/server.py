@@ -15,8 +15,9 @@ Run:
 Needs the mcp SDK 2.x (MCPServer; 1.x called it FastMCP).
 
 The server is stateful (MCPServer default) - required for Streamable HTTP
-clients behind reverse proxies. When proxying, force HTTP/1.1 and map
-POST /mcp -> /mcp/ without an external redirect.
+clients behind reverse proxies. When proxying, force HTTP/1.1 and forward
+/mcp unchanged: the server serves exactly /mcp and answers /mcp/ with a 307
+back to /mcp, so no rewrite is needed (and none towards /mcp/).
 """
 
 import base64
@@ -152,9 +153,12 @@ def _request(
 
 
 def _save_output(payload: bytes, filename: str) -> Path:
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     target = OUTPUT_DIR / filename
-    target.write_bytes(payload)
+    try:
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(payload)
+    except OSError as exc:
+        raise ToolError(f"Cannot write {target}: {exc}") from exc
     return target
 
 
@@ -290,12 +294,20 @@ def upload_sar_file(
     """
     if file_path:
         path = Path(file_path).expanduser()
-        if not path.is_file():
+        if not path.exists():
             raise ToolError(f"File not found: {path}")
-        content = path.read_bytes()
+        if not path.is_file():
+            raise ToolError(f"Not a regular file: {path}")
+        try:
+            content = path.read_bytes()
+        except OSError as exc:
+            raise ToolError(f"Cannot read {path}: {exc}") from exc
         name = filename or path.name
     elif content_base64 and filename:
-        content = base64.b64decode(content_base64)
+        try:
+            content = base64.b64decode(content_base64)
+        except ValueError as exc:
+            raise ToolError(f"content_base64 is not valid base64: {exc}") from exc
         name = filename
     else:
         raise ToolError("Provide file_path or (content_base64 and filename)")

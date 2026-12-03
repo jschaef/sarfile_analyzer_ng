@@ -142,8 +142,10 @@ Lessons learned from the memory-search lab deployment apply here as well:
 
 - The server is **stateful** (MCPServer default) — do not force stateless mode,
   otherwise the standalone GET SSE stream dies and follow-up POSTs 502.
-- Map `POST /mcp` (no slash) internally to `/mcp/` instead of letting the
-  proxy emit a 307 redirect (behind TLS the Location header downgrades).
+- Forward `/mcp` unchanged — do **not** rewrite it to `/mcp/`. The server
+  serves exactly `/mcp` and answers `/mcp/` with a 307 back to `/mcp`
+  (measured with mcp 2.1). Clients should call `/mcp` directly: behind TLS a
+  307 Location header can point to plain http.
 - Force **HTTP/1.1** towards Node-based clients (gemini-cli, TS SDK) — h2
   hangs once the standalone GET SSE stream is open.
 - If no server-initiated events are used, answering `GET /mcp*` with 405 at
