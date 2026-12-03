@@ -53,7 +53,7 @@ Web-Frontends sarfile_analyzer_web und beim Lab-Deployment. Jeder
   (`streamlit_option_menu`), bei gesetztem `web_frontend_url` darunter der
   Button „New web frontend“. Nach dem Login Aufgaben-Menü:
   - Admin: Analyze Data, Manage Sar Files, DB Management, Redis Management,
-    TODO, Self Service, User Management, Info
+    TODO, Self Service, User Management, Maintenance, Info
   - User: Analyze Data, Manage Sar Files, Self Service, Info
   - Programmatische Navigation über die Session-Keys `nav_top`/`nav_analysis`.
 - Seiten → Module:
@@ -67,6 +67,8 @@ Web-Frontends sarfile_analyzer_web und beim Lab-Deployment. Jeder
   - `redis_mng.py` – Redis-Client und „Delete Redis Keys“
   - `self_service.py` – Passwort ändern; `admin_service()` = User Management
     (Benutzer, Passwörter, Rollen, Löschen, Login-Historie)
+  - `maintenance_ui.py` – Admin-Aufgabe „Maintenance“ und der Wartungsbanner
+    (Abschnitt 13)
   - `info.py`, `help.py`, `todo.py` (statisch)
 - Diagramme: `echarts_charts.py` (ECharts über `st.echarts_chart`,
   Standard in der Auswahl „Chart Library: ECharts / Bokeh / Altair“ von
@@ -144,7 +146,8 @@ Web-Frontends sarfile_analyzer_web und beim Lab-Deployment. Jeder
   `settings.json` (Laufzeit-Settings, 0600), `user_df.parquet`
   (Login-Historie), `login_counter.parquet`, `headingstable.parquet` und
   `metric.parquet` (Tabellen-Cache von `sqlite2_polars`, per mtime; nach
-  Schreibzugriffen `invalidate_table_cache()`), `sar-web-api/` (Zustand des
+  Schreibzugriffen `invalidate_table_cache()`), `maintenance.json`
+  (Wartungsankündigung, Abschnitt 13), `sar-web-api/` (Zustand des
   Web-Backends). Deshalb ist der Benutzername **`config` reserviert**
   (`validation.RESERVED_USERNAMES`, Prüfung case-insensitiv in
   `is_valid_username`).
@@ -181,7 +184,8 @@ Web-Frontends sarfile_analyzer_web und beim Lab-Deployment. Jeder
 - Endpunkte `/api/v1`: `/token`, `/sso/token`, `/sso/validate`, `/users/me`,
   `/users` (admin), `/admin/disk-usage`, `/admin/cleanup` (Default dry-run),
   `/files` (CRUD), `/files/{name}/headers/{header}`, `.../data` (JSON/CSV),
-  `.../statistics`, `/charts/single|overview|multi`, `/health`.
+  `.../statistics`, `/charts/single|overview|multi`, `/health`,
+  `/maintenance` (ohne Login), `/admin/maintenance` (GET/PUT/DELETE).
 - Auth (`api/auth.py`): zustandslose HMAC-SHA256-Tokens, Secret
   `SAR_API_SECRET` (sonst zufällig pro Prozess), TTL `SAR_API_TOKEN_TTL`
   (86400 s). Zweck `api` oder `ui`; `ui`-Tokens sind einmalig.
@@ -222,7 +226,9 @@ sar-web-api importiert aus diesem Repo und verlässt sich auf:
   (`get_table_df`, `invalidate_table_cache`, `refresh_all_tables`),
   `redis_mng`, `validation`, `pl_helpers2`, `parse_into_polars`, `config`
   (`Config`, `EDITABLE_SETTINGS`, `SECRET_SETTINGS`, `stored_settings`,
-  `update_settings`), `api.bootstrap` und `api/services.py`
+  `update_settings`), `maintenance` (`status`, `load`, `save`, `clear`,
+  `login_blocked_for`, `blocking`, `blocked_message`, `MaintenanceError`,
+  `MAX_MESSAGE_LENGTH`), `api.bootstrap` und `api/services.py`
   (`upload_sar_file`, `delete_sar_file`, `list_sar_files`, `file_info`,
   `load_df`, `resolve_header`, `user_dir`, `EXCLUDED_UPLOAD_DIRS`,
   `DEFAULT_OVERVIEW_ALIASES`, `ServiceError` – und die **privaten**
@@ -331,3 +337,26 @@ sar-web-api importiert aus diesem Repo und verlässt sich auf:
 - `4ab93ab` (10.11.2026) Graphical Overview mit ECharts; Bokeh-Figuren nur noch
   für Bokeh-Ansicht, PDF-Tab und Multi-PDF.
 - Doku dazu: `9b765d2`, `f7addf7`, `71018dc`. Alles auf dus-lab-sar deployed.
+
+## 13. Wartungsankündigung (Dezember 2026)
+
+- Eine Wartung zur Zeit: Text, Beginn, Ende, Schalter „Logins sperren“.
+  Gespeichert in `$UPLOAD_DIR/config/maintenance.json` (atomar, per mtime neu
+  gelesen → ohne Neustart). Einzige Logik in `code/maintenance.py`, genutzt von
+  Streamlit, `/api/v1` und sar-web-api (`/api/v2`) – kein doppeltes Pflegen.
+  Bewusst nicht in `settings.json`: mehrere Felder, die zusammen geprüft werden
+  (Beginn < Ende, Ende in der Zukunft), und sie gehören nicht auf die
+  generische Settings-Seite.
+- Zeiten: gespeichert und von den APIs geliefert als ISO 8601 in UTC (`…Z`);
+  Eingaben ohne Zeitzone werden abgelehnt. Angezeigt und eingegeben wird in der
+  Zeitzone des Browsers (Streamlit: `st.context.timezone`, sonst UTC).
+- Banner ab dem Speichern bis zum Ende, für alle und auch auf der Login-Seite:
+  vorher „Scheduled maintenance“, währenddessen „Maintenance in progress“.
+  Danach verschwindet er von selbst; der Eintrag bleibt, bis ein Admin ihn
+  löscht oder ersetzt (`/admin/maintenance` zeigt ihn mit `phase: over`).
+- Sperre (Jochens Entscheidung 03.12.2026): nur **neue** Logins von
+  Nicht-Admins – Streamlit-Login, Signup, `/api/v1/token`, `/sso/token`,
+  `/sso/validate`, `/api/v2/token`, `/api/v2/signup`. Antwort der APIs: 503
+  mit `Retry-After` und dem Text samt geplantem Ende. Admins kommen immer
+  durch; laufende Sitzungen und ausgestellte Tokens bleiben gültig.
+- Streamlit: Admin-Aufgabe „Maintenance“ (`maintenance_ui.admin_page`).
