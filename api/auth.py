@@ -108,18 +108,36 @@ def get_current_user(
     return username
 
 
-def consume_ui_token(
+class UiToken:
+    """A verified, not yet consumed single-use 'ui' token."""
+
+    def __init__(self, username: str, jti: str):
+        self.username = username
+        self.jti = jti
+
+    def consume(self) -> str:
+        """Mark the token as used; 401 if it was used before."""
+        if not _claim_ui_token(self.jti):
+            raise HTTPException(status_code=401, detail="SSO token already used")
+        return self.username
+
+
+def read_ui_token(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
-) -> str:
-    """Auth dependency for /sso/validate: requires a single-use 'ui' token."""
+) -> UiToken:
+    """Auth dependency: verify a 'ui' token WITHOUT consuming it yet, so the
+    caller can refuse the login first and leave the token usable."""
     if credentials is None:
         raise HTTPException(status_code=401, detail="Missing bearer token")
     username, purpose, nonce = _decode(credentials.credentials)
     if purpose != "ui":
         raise HTTPException(status_code=401, detail="Not an SSO UI token")
-    if not _claim_ui_token(nonce or credentials.credentials):
-        raise HTTPException(status_code=401, detail="SSO token already used")
-    return username
+    return UiToken(username, nonce or credentials.credentials)
+
+
+def consume_ui_token(token: UiToken = Depends(read_ui_token)) -> str:
+    """Auth dependency for a single-use 'ui' token: verified and consumed."""
+    return token.consume()
 
 
 def _claim_ui_token(jti: str) -> bool:
