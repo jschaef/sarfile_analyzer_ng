@@ -5,9 +5,9 @@ import os
 import ssl
 import sys
 
-import httpx
+import httpx2
 from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.streamable_http import streamable_http_client
 
 URL = "https://dus-lab-sar.lab.dus.suse.com:9443/mcp"
 TOKEN = sys.argv[1]
@@ -18,16 +18,13 @@ CTX = ssl.create_default_context(cafile=os.environ["SSL_CERT_FILE"])
 CTX.verify_flags &= ~ssl.VERIFY_X509_STRICT
 
 
-def client_factory(headers=None, timeout=None, auth=None):
-    return httpx.AsyncClient(verify=CTX, headers=headers, timeout=timeout, auth=auth)
-
-
 async def main():
-    async with streamablehttp_client(
-        URL,
-        headers={"Authorization": f"Bearer {TOKEN}"},
-        httpx_client_factory=client_factory,
-    ) as (r, w, _):
+    # mcp 2.x: the client takes a ready httpx2 client (headers, TLS) and
+    # yields (read, write) without the session-id callback of 1.x
+    http = httpx2.AsyncClient(
+        verify=CTX, headers={"Authorization": f"Bearer {TOKEN}"}, timeout=120
+    )
+    async with http, streamable_http_client(URL, http_client=http) as (r, w):
         async with ClientSession(r, w) as s:
             await s.initialize()
             tools = await s.list_tools()
@@ -43,7 +40,7 @@ async def main():
                 if block.type == "text":
                     print("chart:", block.text)
                 else:
-                    print(f"inline image: {block.type}, mime={block.mimeType}")
+                    print(f"inline image: {block.type}, mime={block.mime_type}")
 
 
 asyncio.run(main())

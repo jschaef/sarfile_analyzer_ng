@@ -12,7 +12,9 @@ Environment:
 Run:
     python -m mcp_server.server
 
-The server is stateful (FastMCP default) - required for Streamable HTTP
+Needs the mcp SDK 2.x (MCPServer; 1.x called it FastMCP).
+
+The server is stateful (MCPServer default) - required for Streamable HTTP
 clients behind reverse proxies. When proxying, force HTTP/1.1 and map
 POST /mcp -> /mcp/ without an external redirect.
 """
@@ -24,8 +26,11 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from mcp.server.fastmcp import Context, FastMCP
-from mcp.server.fastmcp.utilities.types import Image
+from mcp.server.mcpserver import Context, MCPServer
+# mcp 2.x hides the text of any other exception from the client; only
+# ToolError reaches the agent with its message ("API error 400: ...").
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.utilities.types import Image
 
 API_URL = os.getenv("SAR_API_URL", "http://127.0.0.1:8100").rstrip("/")
 API_PREFIX = "/api/v1"
@@ -59,10 +64,8 @@ def _ssl_verify() -> object:
             _verify_setting = True
     return _verify_setting
 
-mcp = FastMCP(
+mcp = MCPServer(
     "sar-analyzer",
-    host=os.getenv("SAR_MCP_HOST", "127.0.0.1"),
-    port=int(os.getenv("SAR_MCP_PORT", "8200")),
     instructions=(
         "Analyze Linux sysstat/sar files: upload SAR files (converted to "
         "parquet automatically), list headers/metrics, fetch statistics and "
@@ -100,7 +103,7 @@ def _creds(session_key: int) -> dict:
 
 def _login_creds(client: httpx.Client, creds: dict) -> str:
     if not creds["username"] or not creds["password"]:
-        raise RuntimeError(
+        raise ToolError(
             "No credentials: configure SAR_API_USERNAME/PASSWORD "
             "or use the login tool"
         )
@@ -109,7 +112,7 @@ def _login_creds(client: httpx.Client, creds: dict) -> str:
         json={"username": creds["username"], "password": creds["password"]},
     )
     if response.status_code == 401:
-        raise RuntimeError(f"Login failed for {creds['username']!r}: invalid credentials")
+        raise ToolError(f"Login failed for {creds['username']!r}: invalid credentials")
     response.raise_for_status()
     data = response.json()
     creds["token"] = data["access_token"]
@@ -144,7 +147,7 @@ def _request(
                 detail = response.json().get("detail", response.text)
             except Exception:
                 detail = response.text
-            raise RuntimeError(f"API error {response.status_code}: {detail}")
+            raise ToolError(f"API error {response.status_code}: {detail}")
         return response.json() if expect_json else response
 
 
@@ -288,14 +291,14 @@ def upload_sar_file(
     if file_path:
         path = Path(file_path).expanduser()
         if not path.is_file():
-            raise RuntimeError(f"File not found: {path}")
+            raise ToolError(f"File not found: {path}")
         content = path.read_bytes()
         name = filename or path.name
     elif content_base64 and filename:
         content = base64.b64decode(content_base64)
         name = filename
     else:
-        raise RuntimeError("Provide file_path or (content_base64 and filename)")
+        raise ToolError("Provide file_path or (content_base64 and filename)")
     return _request(
         "POST", "/files", session_key=_session_key(ctx), files={"files": (name, content)}
     )
@@ -595,4 +598,12 @@ if __name__ == "__main__":
     #   config), pointed at the remote SAR_API_URL. Then upload_sar_file with
     #   a LOCAL file_path streams the bytes straight to the API (no base64).
     transport = os.getenv("SAR_MCP_TRANSPORT", "streamable-http")
-    mcp.run(transport=transport)
+    if transport == "stdio":
+        mcp.run(transport="stdio")
+    else:
+        # mcp 2.x takes host/port at run time, no longer in the constructor
+        mcp.run(
+            transport=transport,
+            host=os.getenv("SAR_MCP_HOST", "127.0.0.1"),
+            port=int(os.getenv("SAR_MCP_PORT", "8200")),
+        )

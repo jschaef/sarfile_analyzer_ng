@@ -43,4 +43,4 @@ There are no tests or CI in this repo. Instead:
   guards belong in imported modules.
 - On the lab server `code/data.db` is skip-worktree protected (real users);
   `deploy.sh` does not restart Streamlit.
-- `mcp` must stay `<2` (2.x removed `mcp.server.fastmcp`).
+- `mcp_server` needs mcp 2.x (`MCPServer`); 1.x no longer imports it.
