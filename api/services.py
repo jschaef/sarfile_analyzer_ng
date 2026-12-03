@@ -222,11 +222,6 @@ def resolve_header(df: pl.DataFrame, name: str) -> tuple[str, str]:
 def header_details(username: str, name: str, header_name: str) -> dict:
     df = load_df(username, name)
     header, alias = resolve_header(df, header_name)
-    return _wide_from_df(df, header, alias), {"header": header, "alias": alias, "metrics": header.split()}
-
-
-def _wide_from_df(df: pl.DataFrame, header: str, alias: str) -> pl.DataFrame:
-    """The frame itself, for callers that already hold the parsed file."""
     df_h = pl_h2.get_data_frames_from__headers([header], df, "header")[0]
     devices = dia_compute.get_device_list(df_h)
     return {
