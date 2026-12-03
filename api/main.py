@@ -21,6 +21,7 @@ from .services import ServiceError
 
 logging.basicConfig(level=logging.INFO)
 
+import maintenance
 import sqlite2_polars
 
 
@@ -66,10 +67,25 @@ class TokenRequest(BaseModel):
     password: str
 
 
+def _refuse_during_maintenance(username: str) -> None:
+    """503 if a maintenance blocks logins and the user is not an admin."""
+    import sql_stuff
+
+    blocking = maintenance.login_blocked_for(sql_stuff.get_role(username))
+    if blocking:
+        retry_after = max(int((blocking.end - maintenance.utcnow()).total_seconds()), 1)
+        raise HTTPException(
+            status_code=503,
+            detail=maintenance.blocked_message(blocking),
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 @app.post(f"{PREFIX}/token")
 def issue_token(request: TokenRequest):
     if not auth.verify_credentials(request.username, request.password):
         raise HTTPException(status_code=401, detail="Invalid username or password")
+    _refuse_during_maintenance(request.username)
     return auth.create_token(request.username)
 
 
@@ -110,6 +126,9 @@ def sso_token(
         raise HTTPException(status_code=503, detail="SSO is not configured")
     if not hmac.compare_digest(x_sso_secret, SSO_SECRET):
         raise HTTPException(status_code=401, detail="Invalid SSO secret")
+    # a login through the platform is a login, too (an unknown user has no
+    # role yet and is refused like any other user)
+    _refuse_during_maintenance(request.username)
 
     created = False
     if request.username not in sql_stuff.view_all_users(kind="list"):
@@ -140,7 +159,57 @@ def sso_validate(username: str = Depends(auth.consume_ui_token)):
     """Validate (and consume) an SSO UI token. Used by the Streamlit app."""
     import sql_stuff
 
+    # the UI token may have been issued before the maintenance started
+    _refuse_during_maintenance(username)
     return {"username": username, "role": sql_stuff.get_role(username)}
+
+
+# --------------------------------------------------------------------------
+# maintenance notice (one shared state with Streamlit and sar-web-api)
+# --------------------------------------------------------------------------
+class MaintenanceRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=maintenance.MAX_MESSAGE_LENGTH)
+    start: str = Field(description="ISO 8601 with time zone, e.g. 2026-12-05T17:00:00Z")
+    end: str = Field(description="ISO 8601 with time zone, after start and in the future")
+    block_logins: bool = Field(
+        default=False, description="Refuse logins of non-admins between start and end"
+    )
+
+
+@app.get(f"{PREFIX}/maintenance")
+def get_maintenance():
+    """The announced maintenance (scheduled or in progress), or null. No login."""
+    return maintenance.status()
+
+
+@app.get(f"{PREFIX}/admin/maintenance")
+def admin_get_maintenance(username: str = Depends(auth.get_current_user)):
+    """The stored maintenance, also when it is over (phase 'over')."""
+    auth.require_admin(username)
+    stored = maintenance.load()
+    return {"maintenance": stored.to_dict() if stored else None}
+
+
+@app.put(f"{PREFIX}/admin/maintenance")
+def admin_set_maintenance(
+    request: MaintenanceRequest, username: str = Depends(auth.get_current_user)
+):
+    """Create or replace the maintenance."""
+    auth.require_admin(username)
+    try:
+        saved = maintenance.save(
+            request.message, request.start, request.end, request.block_logins,
+            updated_by=username,
+        )
+    except maintenance.MaintenanceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    return {"maintenance": saved.to_dict()}
+
+
+@app.delete(f"{PREFIX}/admin/maintenance")
+def admin_delete_maintenance(username: str = Depends(auth.get_current_user)):
+    auth.require_admin(username)
+    return {"deleted": maintenance.clear()}
 
 
 # --------------------------------------------------------------------------
