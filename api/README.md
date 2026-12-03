@@ -40,6 +40,8 @@ like in the web UI.
 | POST | `/sso/token` | SSO for an external platform (see below) |
 | GET | `/sso/validate` | consume an SSO UI token (used by the Streamlit app) |
 | GET/POST | `/users` | list/create users (admin role required) |
+| GET | `/maintenance` | announced maintenance (scheduled or in progress) or `null`; no login needed |
+| GET/PUT/DELETE | `/admin/maintenance` | read (also when over), set or delete the maintenance (admin role required) |
 | GET | `/files` | list SAR files of the user |
 | POST | `/files` | multipart upload (multiple files, binary `saXXXXXXXX` auto-converted via `sar -A`, eager parquet conversion) |
 | GET | `/files/{name}` | OS details, time range, restarts, headers+aliases+metrics |
@@ -52,6 +54,13 @@ like in the web UI.
 | POST | `/charts/single` | one header: single-metric detail chart or all-metrics overview → PNG/PDF |
 | POST | `/charts/overview` | several headers (default: CPU, Kernel tables, Load, Memory utilization, Swap utilization) → multi-page PDF or PNG zip |
 | POST | `/charts/multi` | one metric across several files; `mode=overlay` (days on one 24h axis) or `sequential` → PNG/PDF |
+
+While a maintenance with `block_logins` runs, `/token`, `/sso/token` and
+`/sso/validate` answer 503 (with `Retry-After`) for every user who is not an
+admin; tokens issued before stay valid. The maintenance is shared with the
+Streamlit app and sarfile_analyzer_web (`code/maintenance.py`,
+`$UPLOAD_DIR/config/maintenance.json`); times are ISO 8601 with a time zone
+and come back in UTC.
 
 Time bounds `start`/`end` accept `HH:MM[:SS]` (combined with the sar file's
 date) or full ISO timestamps.
