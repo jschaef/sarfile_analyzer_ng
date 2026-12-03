@@ -24,6 +24,7 @@ import datetime as _dt
 import json
 import logging
 import os
+import tempfile
 from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
@@ -242,14 +243,21 @@ def clear(upload_dir: str | None = None) -> bool:
 
 
 def _write(values: dict, file_path: str) -> None:
-    os.makedirs(os.path.dirname(file_path), exist_ok=True)
-    tmp = f"{file_path}.tmp-{os.getpid()}"
+    """Replace the file atomically, readable by the owner only.
+
+    The temporary file gets a unique name: Streamlit serves every browser
+    session in a thread of one process, so a name built from the pid alone
+    would be shared by two admins saving at the same time. mkstemp creates it
+    with mode 0600, like settings.json.
+    """
+    directory = os.path.dirname(file_path)
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=f".{FILE_NAME}.", suffix=".tmp", dir=directory)
     try:
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
         with os.fdopen(fd, "w") as handle:
             json.dump(values, handle, indent=2, sort_keys=True)
         os.replace(tmp, file_path)
-    except Exception:
+    except BaseException:
         if os.path.exists(tmp):
             os.unlink(tmp)
         raise
