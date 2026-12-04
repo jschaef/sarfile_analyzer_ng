@@ -380,11 +380,15 @@ sar-web-api importiert aus diesem Repo und verlässt sich auf:
   `current_user`/`admin_user` von sar-web-api). `/api/v1` bewusst nicht:
   MCP-Agenten und Skripte stünden sonst dauerhaft in der Liste.
 - Einzige Logik in `code/presence.py`, Zustand in
-  `$UPLOAD_DIR/config/presence.sqlite` (WAL, 0600). SQLite statt JSON, weil
+  `$UPLOAD_DIR/config/presence.sqlite` (WAL, 0600 – die Datei wird vor dem
+  ersten Öffnen mit 0600 angelegt, weil SQLite `-wal`/`-shm` den Modus der
+  Datenbank gibt). SQLite statt JSON, weil
   mehrere Prozesse oft und gleichzeitig schreiben. Aktivität wird höchstens
   alle 60 s je Sitzung geschrieben (`THROTTLE_SECONDS`), „letzte Aktivität“
   stimmt also auf etwa eine Minute. Einträge ohne Aktivität seit einem Tag
-  werden beim nächsten neuen Eintrag gelöscht.
+  werden beim nächsten neuen Eintrag gelöscht. Der Drossel-Cache im Prozess
+  (`_written`) verwirft ab 1000 Einträgen alle, die älter als die Drossel
+  sind – sonst wüchse er mit jedem geschlossenen Tab.
 - Logout (Streamlit-Menü, `/api/v2/logout`) entfernt den Eintrag. Fehler beim
   Mitschreiben werden nur geloggt – ein Login scheitert nie daran.
 - Nur Anzeige; Sitzungen beenden ist bewusst nicht dabei.
