@@ -43,6 +43,7 @@ SOURCES = (STREAMLIT, WEB)
 _lock = threading.Lock()
 _written = {}  # (path, session id) -> (username, time of the last write)
 _ready = set()  # paths whose table exists
+_PRUNE_AT = 1000  # cache size at which idle entries are dropped
 
 
 def path(upload_dir: str | None = None) -> str:
@@ -59,11 +60,26 @@ def window_minutes() -> int:
     return int(Config.active_session_minutes)
 
 
+def _private(db_path: str) -> None:
+    """Create the file with mode 0600 before SQLite opens it: SQLite gives
+    its -wal and -shm files the mode of the database file."""
+    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+    os.close(os.open(db_path, os.O_CREAT | os.O_WRONLY, 0o600))
+    for name in (db_path, db_path + "-wal", db_path + "-shm"):
+        try:
+            os.chmod(name, 0o600)
+        except OSError:
+            pass
+
+
 def _connect(db_path: str) -> sqlite3.Connection:
-    if db_path not in _ready:
-        os.makedirs(os.path.dirname(db_path), exist_ok=True)
+    with _lock:
+        ready = db_path in _ready
+    if not ready:
+        _private(db_path)
     db = sqlite3.connect(db_path, timeout=10)
-    if db_path not in _ready:
+    if not ready:
+        # several threads may get here at once; every statement is idempotent
         db.execute("PRAGMA journal_mode=WAL")
         db.execute(
             "CREATE TABLE IF NOT EXISTS sessions ("
@@ -74,12 +90,17 @@ def _connect(db_path: str) -> sqlite3.Connection:
             " last_seen REAL NOT NULL)"
         )
         db.commit()
-        try:
-            os.chmod(db_path, 0o600)
-        except OSError:
-            pass
-        _ready.add(db_path)
+        with _lock:
+            _ready.add(db_path)
     return db
+
+
+def _forget_idle(now: float) -> None:
+    """Drop cache entries past the throttle: they no longer hold back a write,
+    and sessions whose tab was closed would otherwise stay forever. Called
+    with _lock held."""
+    for key in [k for k, (_, seen) in _written.items() if now - seen >= THROTTLE_SECONDS]:
+        del _written[key]
 
 
 def touch(session_id: str, username: str, source: str, now: float | None = None,
@@ -95,6 +116,8 @@ def touch(session_id: str, username: str, source: str, now: float | None = None,
             last = _written.get(key)
             if last and last[0] == username and now - last[1] < THROTTLE_SECONDS:
                 return
+            if len(_written) >= _PRUNE_AT:
+                _forget_idle(now)
             _written[key] = (username, now)
         with closing(_connect(db_path)) as db, db:
             # the same session id with another user (a new login in the same
@@ -109,7 +132,7 @@ def touch(session_id: str, username: str, source: str, now: float | None = None,
                 "  last_seen = excluded.last_seen",
                 (session_id, username, source, now, now),
             )
-            if last is None:
+            if last is None:  # first write of this session here (or for a while)
                 db.execute("DELETE FROM sessions WHERE last_seen < ?", (now - KEEP_SECONDS,))
     except Exception:
         logger.warning("Could not record the activity of %s", username, exc_info=True)
