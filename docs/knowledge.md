@@ -147,7 +147,8 @@ Web-Frontends sarfile_analyzer_web und beim Lab-Deployment. Jeder
   (Login-Historie), `login_counter.parquet`, `headingstable.parquet` und
   `metric.parquet` (Tabellen-Cache von `sqlite2_polars`, per mtime; nach
   Schreibzugriffen `invalidate_table_cache()`), `maintenance.json`
-  (Wartungsankündigung, Abschnitt 13), `sar-web-api/` (Zustand des
+  (Wartungsankündigung, Abschnitt 13), `presence.sqlite` (wer gerade
+  eingeloggt ist, Abschnitt 14), `sar-web-api/` (Zustand des
   Web-Backends). Deshalb ist der Benutzername **`config` reserviert**
   (`validation.RESERVED_USERNAMES`, Prüfung case-insensitiv in
   `is_valid_username`).
@@ -164,7 +165,8 @@ Web-Frontends sarfile_analyzer_web und beim Lab-Deployment. Jeder
 - Editierbar: `admin_email`, `admin_communication`, `max_header_count`
   (1–12), `cols_per_line` (1–8), `redis_enabled/host/port/user/password`,
   `web_frontend_url` (Streamlit-Sidebar-Button), `streamlit_url` (Link
-  „Classic app“ im Web-Frontend). URLs nur `http(s)://`, leer = kein Link.
+  „Classic app“ im Web-Frontend), `active_session_minutes` (1–1440,
+  Default 15, Abschnitt 14). URLs nur `http(s)://`, leer = kein Link.
 - Gespeichert in `$UPLOAD_DIR/config/settings.json`, Vorrang vor Env und
   Default. Die Metaklasse `_ConfigMeta` liefert bei `Config.<name>` den
   gespeicherten Wert; `stored_settings()` liest neu, wenn sich mtime/Größe
@@ -228,7 +230,8 @@ sar-web-api importiert aus diesem Repo und verlässt sich auf:
   (`Config`, `EDITABLE_SETTINGS`, `SECRET_SETTINGS`, `stored_settings`,
   `update_settings`), `maintenance` (`status`, `load`, `save`, `clear`,
   `login_blocked_for`, `blocking`, `blocked_message`, `MaintenanceError`,
-  `MAX_MESSAGE_LENGTH`), `api.bootstrap` und `api/services.py`
+  `MAX_MESSAGE_LENGTH`), `presence` (`touch`, `end`, `active`,
+  `window_minutes`, `WEB`), `api.bootstrap` und `api/services.py`
   (`upload_sar_file`, `delete_sar_file`, `list_sar_files`, `file_info`,
   `load_df`, `resolve_header`, `user_dir`, `EXCLUDED_UPLOAD_DIRS`,
   `DEFAULT_OVERVIEW_ALIASES`, `ServiceError` – und die **privaten**
@@ -360,3 +363,28 @@ sar-web-api importiert aus diesem Repo und verlässt sich auf:
   mit `Retry-After` und dem Text samt geplantem Ende. Admins kommen immer
   durch; laufende Sitzungen und ausgestellte Tokens bleiben gültig.
 - Streamlit: Admin-Aufgabe „Maintenance“ (`maintenance_ui.admin_page`).
+
+## 14. Aktive Sitzungen (Dezember 2026)
+
+- Admin-Aufgabe „Active Sessions“ (`presence_ui.admin_page`), im
+  Web-Frontend Admin › Active Sessions: wer gerade eingeloggt ist, mit
+  Oberfläche, „eingeloggt seit“ und letzter Aktivität (Zeitzone des
+  Browsers).
+- „Eingeloggt“ heißt (Jochens Entscheidung 04.12.2026): angemeldet, nicht
+  ausgeloggt und innerhalb der letzten `active_session_minutes` (Setting,
+  Default 15) aktiv. Weder Streamlit noch das Web-Frontend merken, wenn ein
+  Tab geschlossen wird – solche Sitzungen fallen nach dieser Zeit heraus.
+- Erfasst werden nur Streamlit (ein Eintrag je Browser-Sitzung, zufällige
+  ID in `st.session_state["presence_id"]`, jeder Rerun von `main_body`)
+  und das Web-Frontend (ein Eintrag je Token, jede Anfrage über
+  `current_user`/`admin_user` von sar-web-api). `/api/v1` bewusst nicht:
+  MCP-Agenten und Skripte stünden sonst dauerhaft in der Liste.
+- Einzige Logik in `code/presence.py`, Zustand in
+  `$UPLOAD_DIR/config/presence.sqlite` (WAL, 0600). SQLite statt JSON, weil
+  mehrere Prozesse oft und gleichzeitig schreiben. Aktivität wird höchstens
+  alle 60 s je Sitzung geschrieben (`THROTTLE_SECONDS`), „letzte Aktivität“
+  stimmt also auf etwa eine Minute. Einträge ohne Aktivität seit einem Tag
+  werden beim nächsten neuen Eintrag gelöscht.
+- Logout (Streamlit-Menü, `/api/v2/logout`) entfernt den Eintrag. Fehler beim
+  Mitschreiben werden nur geloggt – ein Login scheitert nie daran.
+- Nur Anzeige; Sitzungen beenden ist bewusst nicht dabei.
