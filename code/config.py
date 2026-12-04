@@ -29,6 +29,9 @@ EDITABLE_SETTINGS = {
     "web_frontend_url": (str, "WEB_FRONTEND_URL", 0, 300),
     # and back: the web frontend links to this Streamlit app in its header
     "streamlit_url": (str, "STREAMLIT_URL", 0, 300),
+    # admin page "Active Sessions": a session counts as logged in while it
+    # was active within this many minutes (presence.py)
+    "active_session_minutes": (int, "ACTIVE_SESSION_MINUTES", 1, 1440),
 }
 URL_SETTINGS = {"web_frontend_url", "streamlit_url"}
 SECRET_SETTINGS = {"redis_password"}
@@ -157,6 +160,7 @@ class Config(object, metaclass=_ConfigMeta):
     admin_communication = os.getenv("ADMIN_COMMUNICATION", "slack")
     web_frontend_url = os.getenv("WEB_FRONTEND_URL", "")
     streamlit_url = os.getenv("STREAMLIT_URL", "")
+    active_session_minutes = int(os.getenv("ACTIVE_SESSION_MINUTES", 15))
     debug = os.getenv("DEBUG", "True").lower() in ("true", "1", "t")
     use_streamlit_bokeh_component = os.getenv("USE_STREAMLIT_BOKEH_COMPONENT", "True").lower() in (
         "true",
