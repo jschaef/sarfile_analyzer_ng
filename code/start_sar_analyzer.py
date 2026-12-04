@@ -15,6 +15,8 @@ import info
 import handle_user_status
 import maintenance
 import maintenance_ui
+import presence
+import presence_ui
 import sso_login
 import validation
 
@@ -83,6 +85,7 @@ def start():
     if choice == "Help":
         help.help()
     if choice == 'Logout':
+        presence.end(st.session_state.get('presence_id'))
         if st.session_state.get('username'):
             st.session_state.pop('username')
         st.session_state.pop('auth_via_sso', None)
@@ -154,6 +157,8 @@ def main_body(username: str, config_c: helpers.configuration) :
     os.makedirs(upload_dir, exist_ok=True)
     sar_files = os.listdir(upload_dir)
     st.sidebar.success(f"Logged in as {username}")
+    # admin task "Active Sessions": this browser session is active
+    presence.touch(presence_ui.session_id(), username, presence.STREAMLIT)
     
     # Handle programmatic navigation override via signal
     if st.session_state.get('nav_top'):
@@ -165,13 +170,13 @@ def main_body(username: str, config_c: helpers.configuration) :
     
     tasks_admin = ["Analyze Data", "Manage Sar Files", "DB Management",
             "Redis Management", "TODO", "Self Service", "User Management",
-            "Maintenance", "Info"]
+            "Active Sessions", "Maintenance", "Info"]
     tasks_user = ["Analyze Data", "Manage Sar Files", "Self Service", "Info"]
     
     if sql_stuff.get_role(username) == "admin":
         tasks = tasks_admin
         icons = ['calculator', 'receipt', 'bank', 'hdd-stack','clipboard','person', 'people',
-                 'tools', 'info-circle']
+                 'activity', 'tools', 'info-circle']
     else:
         tasks = tasks_user
         icons = ['calculator', 'receipt', 'person', 'info-circle']
@@ -225,6 +230,8 @@ def main_body(username: str, config_c: helpers.configuration) :
         self_service.self_service(username)
     elif top_choice == 'User Management':
         self_service.admin_service()
+    elif top_choice == 'Active Sessions':
+        presence_ui.admin_page()
     elif top_choice == 'Maintenance':
         maintenance_ui.admin_page(username)
 
