@@ -98,6 +98,10 @@ def analyze(config_c: helpers.configuration, username: str):
         st.write('')
         st.warning('Nothing to analyze at the moment. You currently have no sar file uploaded.\n\
                    Upload a file in the "Manage Sar Files" menu on the top bar')
+    elif not sar_file and single_multi != 'Multiple Sar Files':
+        # Files exist, but the selectbox has no value yet (e.g. a file arrived
+        # while the page was open and the keyed widget kept None).
+        st.info('Choose a sar file above to start the analysis.')
     else:
         if single_multi == 'Graphical Overview':
             dia_overview_pl.show_dia_overview(username, ph4, sar_file_parm, df, os_details)
