@@ -103,6 +103,13 @@ def get_user_status_df() -> pl.DataFrame:
     return df
 
 def remove_old_logins(df: pl.DataFrame, date: datetime.date) -> pl.DataFrame:
+    """Returns the logins after date.
+    Raises:
+        ValueError: if date is None - comparing with None matches no row, so
+            the caller would throw away the whole history.
+    """
+    if date is None:
+        raise ValueError("a date is required to remove old logins")
     df = df.filter(pl.col("login_time") > date)
     return df
 
