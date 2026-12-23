@@ -300,8 +300,8 @@ sar-web-api importiert aus diesem Repo und verlässt sich auf:
 ## 11. Abhängigkeiten und Versionen
 
 - `code/requirements.txt`: gepinnt altair 6.0.0, bokeh 3.8.2, connectorx
-  0.4.5, redis 7.1.0, geckodriver-autoinstaller 0.1.0, **`streamlit>=1.67`**
-  (für `st.grid`); **ungepinnt** polars, pandas, selenium, SQLAlchemy, streamlit-bokeh,
+  0.4.5, redis 7.1.0, geckodriver-autoinstaller 0.1.0, **`streamlit>=1.69`**
+  (`st.grid` braucht 1.67); **ungepinnt** polars, pandas, selenium, SQLAlchemy, streamlit-bokeh,
   streamlit-option-menu, vl-convert-python, pypdf, python-magic u. a.
 - Python ≥ 3.10 (`X | None`); Lab 3.12, Docker 3.12, Devcontainer 3.11.
 - `deploy.sh` installiert `code/requirements.txt` nicht – Streamlit auf dem
