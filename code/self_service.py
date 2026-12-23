@@ -78,7 +78,8 @@ def admin_service():
         del_help = 'Delete all login times older than the chosen date'
         if col1.checkbox('Delete Login Times', help=del_help):
             delete_date = col1.date_input('Choose Date', value=None, min_value=None, max_value=None, key=None)
-            if col1.button('Delete'):
+            # the date starts empty; without one there is nothing to compare with
+            if col1.button('Delete', disabled=delete_date is None):
                 result = handle_user_status.remove_old_logins(df_pl, delete_date)
                 if not result.is_empty():
                     handle_user_status.write_df_to_file(result)
