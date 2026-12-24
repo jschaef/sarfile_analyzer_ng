@@ -363,8 +363,6 @@ def single_multi(config_dict: dict, username: str, ph_list: list):
 
                 for data in collect_field:
                     for key in data:
-                        st.text("")
-                        st.markdown(f"##### {key}")
                         restart_headers = []
                         for event in reboot_headers:
                             hostname = event[1].split()[2].strip("()")
@@ -375,7 +373,8 @@ def single_multi(config_dict: dict, username: str, ph_list: list):
                                 break
                         df = data[key][0]
 
-                        tab1, tab2, tab3 = st.tabs(["📈 Chart", "🗃 Data", " 📔 man page"])
+                        # one card per file
+                        tab1, tab2, tab3 = st.card(key).tabs(["📈 Chart", "🗃 Data", " 📔 man page"])
                         with tab1:
                             chart_placeholder = st.empty()
                             cols = st.columns([1, 1, 3, 3])  # wide enough for the three chart libraries in one row
@@ -437,14 +436,15 @@ def single_multi(config_dict: dict, username: str, ph_list: list):
                                     height=height,
                                     title=title,
                                 )
-                                with chart_placeholder:
+                                # the chart has a fixed width; scroll it
+                                # inside the card when it is wider
+                                with chart_placeholder.container(horizontal=True, wrap=False):
                                     st.altair_chart(chart, theme=None)
                                 dia_key = f"dia_{collect_field.index(data)}"
                                 download_name = (
                                     f"{key}_{helpers.validate_convert_names(title)}.pdf"
                                 )
                                 lh.pdf_download_direct(chart, download_name, key=dia_key)
-                            st.markdown("#####")
                         with tab2:
                             for entry in display_field:
                                 if entry[0] == key:
@@ -468,7 +468,6 @@ def single_multi(config_dict: dict, username: str, ph_list: list):
                                         f"###### Statistics for {aitem[selected]} {header_add}"
                                     )
                                     col1.write(ds)
-                                    st.markdown("#####")
                         with tab3:
                             for entry in display_field:
                                 if entry[0] == key:
