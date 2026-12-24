@@ -157,12 +157,11 @@ def render_metric_section_fragment(header, metric_items, sar_file_name, restart_
                                  os_details, font_size, width, height, statistics,
                                  show_manpages, create_multi_pdf, chart_lib="ECharts"):
     """
-    Isolate each metric group in a fragment. 
+    Isolate each metric group in a fragment. The caller draws the card with
+    the title around it.
     When a tab is switched, Streamlit only reruns this specific function, 
     making the UI instant even with dozens of other diagrams on the page.
     """
-    st.markdown(f'#### {header}')
-    
     if len(metric_items) == 1:
         # Case 1: Single device metric
         item_dict = metric_items[0][0]
@@ -667,11 +666,13 @@ Please reduce your selection to {MAX_CHARTS} or fewer metrics to prevent browser
                     with (perf.phase('render.loop_total') if perf else _noop_phase()):
                         # Main rendering loop calling our isolated fragments
                         for key, items in sorted_df_dict.items():
-                            render_metric_section_fragment(
-                                key, items, sar_file_name, restart_headers, os_details, 
-                                font_size, width, height, statistics, show_manpages, 
-                                create_multi_pdf, chart_lib
-                            )
+                            # one card per metric; it holds all its devices
+                            with st.card(key):
+                                render_metric_section_fragment(
+                                    key, items, sar_file_name, restart_headers, os_details, 
+                                    font_size, width, height, statistics, show_manpages, 
+                                    create_multi_pdf, chart_lib
+                                )
 
 
                     st.session_state[f'{sar_file_name}_collect_list_pandas'] = collect_list_pandas
