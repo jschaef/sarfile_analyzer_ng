@@ -167,11 +167,12 @@ def arrange_grid_entries(object_field, cols_per_line):
     st.markdown("######")
     grid = st.grid(cols_per_line)
     for table, stats, header in object_field:
-        with grid.cell():
+        # no st.card: it cuts its title to one line, and file names differ
+        # at the end (the date)
+        with grid.container(border=True, height="stretch"):
             if header:
                 st.markdown(f"###### {header}")
             st.write(table)
-            st.markdown("###")
             st.markdown("###### statistics")
             st.write(stats)
 

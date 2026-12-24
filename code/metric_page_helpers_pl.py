@@ -132,13 +132,11 @@ def build_metric_dataframes(df, prop, file, chart_field,
     return collect_field, chart_field
 
 def display_stats_data(collect_field):
-    """Data and statistics of each compared metric in a grid of up to
-    cols_per_line columns, in the order of collect_field."""
+    """Data and statistics of each compared metric in a card, in a grid of
+    up to cols_per_line columns and in the order of collect_field."""
     grid = st.grid(Config.cols_per_line)
     for entry in collect_field:
-        header_part = entry[3] if len(entry) >= 4 else ''
-        with grid.cell():
-            st.markdown(f'###### data for {header_part} {entry[2]}')
+        with grid.card(entry[2]):
             st.write(entry[0])
-            st.markdown(f'###### statistics for {header_part} {entry[2]}')
+            st.markdown('###### statistics')
             st.write(entry[1])
