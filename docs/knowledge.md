@@ -304,9 +304,9 @@ sar-web-api importiert aus diesem Repo und verlässt sich auf:
   (`st.grid` braucht 1.67); **ungepinnt** polars, pandas, selenium, SQLAlchemy, streamlit-bokeh,
   streamlit-option-menu, vl-convert-python, pypdf, python-magic u. a.
 - Python ≥ 3.10 (`X | None`); Lab 3.12, Docker 3.12, Devcontainer 3.11.
-- `deploy.sh` installiert `code/requirements.txt` nicht – Streamlit auf dem
-  Lab-Server von Hand aktualisieren (`code/venv/bin/pip install -U -r
-  code/requirements.txt`, dann `sudo systemctl restart sarfile-analyzer`).
+- `deploy.sh` installiert auch `code/requirements.txt`, aber ohne `-U`: ein
+  neueres Streamlit kommt nur auf den Lab-Server, wenn die Mindestversion dort
+  angehoben ist. Danach `sudo systemctl restart sarfile-analyzer` (von Hand).
 - Streamlit 1.67: `server.enableAgentApi` (App als MCP-Server unter
   `/_stcore/agent/mcp`) bewusst nicht genutzt – Agenten-Sitzungen sind ohne
   `trustedUserHeaders` anonym, die API wäre hinter nginx ohne Gate erreichbar,
