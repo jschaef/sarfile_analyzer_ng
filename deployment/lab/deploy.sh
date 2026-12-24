@@ -25,7 +25,9 @@ echo "== 1. update code =="
 git -C "$REPO" pull --ff-only
 
 echo "== 2. python deps =="
-"$VENV/bin/pip" install -q -r "$REPO/api/requirements.txt" -r "$REPO/mcp_server/requirements.txt"
+# without -U: only what is missing or below the required version is installed
+"$VENV/bin/pip" install -q -r "$REPO/code/requirements.txt" \
+    -r "$REPO/api/requirements.txt" -r "$REPO/mcp_server/requirements.txt"
 
 echo "== 3. secrets / env files =="
 mkdir -p "$CONF_DIR" && chmod 700 "$CONF_DIR"
@@ -137,6 +139,10 @@ echo "== 8. health check =="
 sleep 2
 curl -sf http://127.0.0.1:8100/api/v1/health && echo " api OK"
 systemctl --user --no-pager status sar-api.service sar-mcp.service sar-caddy.service 2>/dev/null | grep -E "●|Active:" || true
+
+echo
+echo "Streamlit was not restarted. If code/ or its packages changed, run (root):"
+echo "  sudo systemctl restart sarfile-analyzer"
 
 echo
 echo "MCP gate token (for clients): $(grep '^SAR_MCP_GATE_TOKEN=' "$CONF_DIR/caddy.env" | cut -d= -f2-)"

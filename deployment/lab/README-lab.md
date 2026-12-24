@@ -47,6 +47,9 @@ Das Skript: `git pull` → pip-Deps → Secrets/Env-Dateien (nur falls fehlend)
 → `mcp-agent` anlegen → user-Units `sar-api`/`sar-mcp` → Caddy-Quadlet →
 Linger → Health-Check. Am Ende gibt es das MCP-Gate-Token aus.
 
+Streamlit startet es nicht neu. Nach Änderungen in `code/` oder an dessen
+Paketen: `sudo systemctl restart sarfile-analyzer`.
+
 ### Lokal geschützte Datei (skip-worktree)
 
 Eine getrackte Datei weicht auf dem Server absichtlich vom Repo ab und ist mit
